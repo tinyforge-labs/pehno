@@ -45,6 +45,17 @@ function confetti() {
 }
 
 // ---------- data ----------
+// keys live on the device AND in your private account data, so a new phone or laptop picks them up after login
+async function syncKeys() {
+  if (!S.session) return;
+  try {
+    const { data } = await sb.auth.getUser(); const md = (data && data.user && data.user.user_metadata) || {}; const up = {};
+    for (const [k, m] of [['gemini', 'gemini_key'], ['hf', 'hf_token']]) {
+      if (!keys[k] && md[m]) keys[k] = md[m]; else if (keys[k] && md[m] !== keys[k]) up[m] = keys[k];
+    }
+    if (Object.keys(up).length) await sb.auth.updateUser({ data: up });
+  } catch (e) { console.warn('key sync', e); }
+}
 async function loadAll(force) {
   if (S.items && !force) return;
   const uidv = S.session.user.id;

@@ -24,7 +24,7 @@ function viewAuth(mode) {
     e.preventDefault(); err(''); const email = $('#em').value.trim(), password = $('#pw').value; busy($('#go'), true);
     const r = up ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password }); busy($('#go'), false);
     if (r.error) return err(/Invalid login/.test(r.error.message) ? 'Email or password is wrong.' : r.error.message);
-    S.session = r.data.session; location.hash = '#/today'; route();
+    S.session = r.data.session; await syncKeys(); location.hash = '#/today'; route();
   };
   const fg = $('#fg'); if (fg) fg.onclick = async e => { e.preventDefault(); const email = $('#em').value.trim(); if (!email) return err('Type your email first.'); const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' }); error ? err(error.message) : toast('Reset link sent to your email.'); };
 }
@@ -230,15 +230,15 @@ async function viewWash() {
 async function viewSettings(qs) {
   await loadAll(); const p = S.profile;
   app.innerHTML = shell('', 'Settings', `${qs.get('need') ? '<p class="alert">First, add your free Gemini key so AI can read your clothes.</p>' : ''}
-    <section class="card"><h2>🤖 Gemini key (free)</h2><p class="mut small">aistudio.google.com → <b>Get API key</b> → <b>Create API key</b> → copy it here. Saved only on this phone.</p>
+    <section class="card"><h2>🤖 Gemini key (free)</h2><p class="mut small">aistudio.google.com → <b>Get API key</b> → <b>Create API key</b> → copy it here. Saved to your account, so all your devices get it.</p>
       <input id="gk" type="password" placeholder="Paste key" value="${esc(keys.gemini)}"><button class="btn wide" id="gs">Save key</button></section>
     <section class="card"><h2>✨ Try-on (optional, free)</h2><p class="mut small">1. Add a full-length photo of you: standing straight, plain background, plain clothes. That’s all you need.<br>2. Optional, for the second try-on model: huggingface.co → Settings → <b>Access Tokens</b> → <b>Create new token</b> (type: Read) → paste below.</p>
       <input id="hk" type="password" placeholder="Hugging Face token (hf_…)" value="${esc(keys.hf)}"><button class="btn ghost wide" id="hs">Save token</button>
       <label class="drop small">${p.person_photo ? `<img src="${esc(p.person_photo)}" alt="You">` : '<div class="em">🧍</div>'}<b>${p.person_photo ? 'Change my photo' : 'Add my photo'}</b><input type="file" id="me" accept="image/*" hidden></label></section>
     <section class="card"><h2>📍 City for weather</h2><div class="two"><input id="ct" value="${esc(p.city || 'Surat')}"><button class="btn ghost" id="cs">Save</button></div></section>
     <p class="mut small center">${esc(S.session.user.email)}</p><button class="btn plain wide" id="lo">Log out</button>`, { back: '#/today', action: '' });
-  $('#gs').onclick = () => { keys.gemini = $('#gk').value; toast('Gemini key saved'); if (qs.get('need')) location.hash = '#/add'; };
-  $('#hs').onclick = () => { keys.hf = $('#hk').value; toast('Token saved'); };
+  $('#gs').onclick = () => { keys.gemini = $('#gk').value; syncKeys(); toast('Gemini key saved'); if (qs.get('need')) location.hash = '#/add'; };
+  $('#hs').onclick = () => { keys.hf = $('#hk').value; syncKeys(); toast('Token saved'); };
   $('#me').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; toast('Uploading…');
     try { const url = await upload(await toBlob(await readImage(f), 1024, .88)); await sb.from('wd_profile').update({ person_photo: url }).eq('owner', S.session.user.id); await loadAll(true); viewSettings(qs); }
@@ -280,7 +280,7 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { S.sessi
 (async () => {
   app.innerHTML = loading('Opening your closet…');
   const rec = /type=recovery/.test(location.hash);
-  const { data } = await sb.auth.getSession(); S.session = data.session;
+  const { data } = await sb.auth.getSession(); S.session = data.session; await syncKeys();
   if (rec && S.session) history.replaceState(null, '', '#/reset');
   route();
 })();
