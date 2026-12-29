@@ -3,5 +3,6 @@ window.PEHNO = {
   supabaseUrl: 'https://dkapzgyoswptsmnyhich.supabase.co',
   anonKey: 'sb_publishable_BogfYupgVwmptPRxFn7MFQ_JVMgPTTk',
   geminiModels: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'],   // tried in order
-  tryonSpace: 'yisol/IDM-VTON'                                                              // free Hugging Face try-on demo
+  tryonSpace: 'fashn-ai/fashn-vton-1.5',   // free try-on, tops + bottoms
+  tryonBackup: 'yisol/IDM-VTON'           // backup, tops only
 };

@@ -73,13 +73,13 @@ function drawOutfit(o, ctx) {
     <section class="card stage">${ctx.worn ? '<p class="badge ok">✅ You’re wearing this today</p>' : ''}${outfitCard(o)}
       ${o.reason ? `<p class="why">“${esc(o.reason)}”</p>` : ''}<p class="tip">Tap a piece to swap it.</p></section>
     ${ctx.worn ? `<div class="row"><a class="btn ghost" href="#/plans">📅 Plan an outing</a></div>` : `<div class="row"><button class="btn big wide" id="wear">Wearing this ✅</button></div>
-    <div class="row"><button class="btn ghost" id="shuffle">🔀 Another one</button>${t && S.profile.person_photo && keys.hf ? '<button class="btn ghost" id="try">✨ Show on me</button>' : ''}</div>`}
+    <div class="row"><button class="btn ghost" id="shuffle">🔀 Another one</button>${(t || o.bottom_id) && S.profile.person_photo && keys.hf ? '<button class="btn ghost" id="try">✨ Show on me</button>' : ''}</div>`}
     ${S.aiError ? `<p class="mut small center">AI note: ${esc(S.aiError)}</p>` : ''}`);
   S.aiError = null;
   app.onclick = e => { const s = e.target.closest('[data-swap]'); if (s && !ctx.worn) swapPiece(o, s.dataset.swap, ctx); };
   const sh = $('#shuffle'); if (sh) sh.onclick = async () => { busy(sh, true); try { const n = await pickOutfit(today(), o.occasion, [{ top: o.top_id, bottom: o.bottom_id }]); sessionStorage.setItem('pehno_pick', JSON.stringify(n)); drawOutfit(n, ctx); } catch (e) { toast(errMsg(e)); busy(sh, false); } };
   const wr = $('#wear'); if (wr) wr.onclick = () => wearIt(o, wr);
-  const tr = $('#try'); if (tr) tr.onclick = () => showOnMe(t);
+  const tr = $('#try'); if (tr) tr.onclick = () => showOnMe(t, item(o.bottom_id));
 }
 function swapPiece(o, kind, ctx) {
   const d = today(), list = available(d, {}).concat(o.occasion ? available(d, { formal: true }) : []).filter((x, i, a) => x.kind === kind && a.findIndex(y => y.id === x.id) === i);
@@ -103,11 +103,11 @@ async function wearIt(o, btn) {
     };
   } else { if (t) toast(`${label(t)} went to the wash 🧺`); viewToday(); }
 }
-async function showOnMe(top) {
+async function showOnMe(top, bottom) {
   const msgs = ['Steaming the shirt… 🧺', 'Finding your best angle… 📸', 'Almost there, looking sharp… ✨', 'Free GPUs are a bit slow, hang on… ⏳'];
-  const el = sheet(`<h2>✨ Show on me</h2><div class="tryon" id="to"><span class="spin dark"></span><p id="tm">${msgs[0]}</p></div><p class="mut small">Free try-on: tops only, about 3 a day, takes up to a minute.</p>`);
+  const el = sheet(`<h2>✨ Show on me</h2><div class="tryon" id="to"><span class="spin dark"></span><p id="tm">${msgs[0]}</p></div><p class="mut small">Free try-on: full outfit, a few a day, takes 1–2 minutes.</p>`);
   let k = 0; const timer = setInterval(() => { const m = $('#tm'); if (m) m.textContent = msgs[++k % msgs.length]; }, 6000);
-  try { const url = await tryOn(top); clearInterval(timer); const to = $('#to', el); if (to) to.innerHTML = `<img src="${esc(url)}" alt="You wearing ${label(top)}">`; }
+  try { const url = await tryOn(top, bottom, () => { clearInterval(timer); const m = $('#tm'); if (m) m.textContent = 'Shirt done, now the jeans… 👖'; }); clearInterval(timer); const to = $('#to', el); if (to) to.innerHTML = `<img src="${esc(url)}" alt="You wearing ${label(top)}">`; }
   catch (e) { clearInterval(timer); const to = $('#to', el); if (to) to.innerHTML = `<p class="err">${esc(/quota|limit|exceeded/i.test(e.message) ? 'Today’s free try-ons are used up. Try again tomorrow.' : errMsg(e))}</p>`; }
 }
 

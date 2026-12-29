@@ -90,17 +90,29 @@ async function weatherFor(day) {
 }
 
 // ---------- try-on (free Hugging Face demo, tops only) ----------
-async function tryOn(top) {
+// Try-on, free on Hugging Face. FASHN VTON 1.5 dresses you in the top, then the bottom (full outfit).
+// If FASHN is busy, falls back to IDM-VTON (tops only).
+async function tryOn(top, bottom, onStep) {
   if (!S.profile.person_photo) throw new Error('Add your full-length photo in Settings first.');
   if (!keys.hf) throw new Error('Add your free Hugging Face token in Settings first.');
-  const { Client, handle_file } = await import('https://cdn.jsdelivr.net/npm/@gradio/client@1/dist/index.min.js');
-  const [me, cloth] = await Promise.all([fetch(S.profile.person_photo).then(r => r.blob()), fetch(top.photo_url).then(r => r.blob())]);
-  const client = await Client.connect(P.tryonSpace, { hf_token: keys.hf });
-  const res = await client.predict('/tryon', {
-    dict: { background: handle_file(me), layers: [], composite: null }, garm_img: handle_file(cloth),
-    garment_des: top.name || top.type || 'shirt', is_checked: true, is_checked_crop: true, denoise_steps: 30, seed: 42
-  });
-  const out = res.data && res.data[0]; const url = out && (out.url || out.path || out);
+  const { Client, handle_file } = await import('https://cdn.jsdelivr.net/npm/@gradio/client@2/dist/index.min.js');
+  const blob = u => fetch(u).then(r => { if (!r.ok) throw new Error('Could not load a photo.'); return r.blob(); });
+  const pic = res => { const o = res && res.data && res.data[0]; return o && (o.url || o.path || (typeof o === 'string' ? o : null)); };
+  const me = await blob(S.profile.person_photo);
+  try {
+    const c = await Client.connect(P.tryonSpace, { hf_token: keys.hf });
+    const run = async (person, item, category) => pic(await c.predict('/try_on', {
+      person_image: handle_file(person), garment_image: handle_file(await blob(item.photo_url)),
+      category, garment_photo_type: 'flat-lay', num_timesteps: 20, guidance_scale: 1.5, seed: 42, segmentation_free: true }));
+    let url = top ? await run(me, top, 'tops') : null;
+    if (bottom) { onStep && onStep(2); url = await run(url ? await blob(url) : me, bottom, 'bottoms'); }
+    if (url) return url;
+  } catch (e) { if (/quota|exceeded|limit/i.test(e.message || '')) throw e; console.warn('FASHN failed, trying backup', e); }
+  if (!top) throw new Error('Try-on did not return a picture. Try again later.');
+  const c2 = await Client.connect(P.tryonBackup, { hf_token: keys.hf });
+  const url = pic(await c2.predict('/tryon', {
+    dict: { background: handle_file(me), layers: [], composite: null }, garm_img: handle_file(await blob(top.photo_url)),
+    garment_des: top.name || top.type || 'shirt', is_checked: true, is_checked_crop: true, denoise_steps: 30, seed: 42 }));
   if (!url) throw new Error('Try-on did not return a picture. Try again later.');
   return url;
 }
