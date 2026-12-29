@@ -90,9 +90,9 @@ async function weatherFor(day) {
 }
 
 // ---------- try-on (free Hugging Face demo, tops only) ----------
-// Try-on, free on Hugging Face. FASHN VTON 1.5 dresses you in the top, then the bottom (full outfit).
+// Try-on #2, free on Hugging Face (a few a day, 1–2 min). FASHN VTON 1.5 dresses you in the top, then the bottom (full outfit).
 // If FASHN is busy, falls back to IDM-VTON (tops only).
-async function tryOn(top, bottom, onStep) {
+async function tryOnFashn(top, bottom, onStep) {
   if (!S.profile.person_photo) throw new Error('Add your full-length photo in Settings first.');
   if (!keys.hf) throw new Error('Add your free Hugging Face token in Settings first.');
   const { Client, handle_file } = await import('https://cdn.jsdelivr.net/npm/@gradio/client@2/dist/index.min.js');
@@ -115,4 +115,27 @@ async function tryOn(top, bottom, onStep) {
     garment_des: top.name || top.type || 'shirt', is_checked: true, is_checked_crop: true, denoise_steps: 30, seed: 42 }));
   if (!url) throw new Error('Try-on did not return a picture. Try again later.');
   return url;
+}
+
+// Try-on #1: Cloudflare FLUX.2 klein through our own /api/tryon (free, about 80 a day, a few seconds, whole outfit at once).
+async function shrink512(url) {
+  const b = await fetch(url).then(r => { if (!r.ok) throw new Error('Could not load a photo.'); return r.blob(); });
+  const im = await createImageBitmap(b); const k = Math.min(1, 512 / Math.max(im.width, im.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+  return { blob: await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)), w: cv.width, h: cv.height };
+}
+async function tryOnFast(top, bottom) {
+  if (!S.profile.person_photo) throw new Error('Add your full-length photo in Settings first.');
+  const me = await shrink512(S.profile.person_photo);
+  const fd = new FormData(); fd.append('person', me.blob, 'me.jpg');
+  const desc = i => [i.color, i.fit, i.type].filter(Boolean).join(' ') || (i.kind === 'bottom' ? 'trousers' : 'shirt');
+  if (top) { fd.append('top', (await shrink512(top.photo_url)).blob, 'top.jpg'); fd.append('top_desc', desc(top)); }
+  if (bottom) { fd.append('bottom', (await shrink512(bottom.photo_url)).blob, 'bottom.jpg'); fd.append('bottom_desc', desc(bottom)); }
+  fd.append('height', '1024'); fd.append('width', String(Math.max(256, Math.round(1024 * me.w / me.h / 16) * 16)));
+  const tok = (await sb.auth.getSession()).data.session?.access_token;
+  const r = await fetch('/api/tryon', { method: 'POST', headers: { authorization: 'Bearer ' + tok }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.image) throw new Error(j.error || 'Try-on did not return a picture. Try again.');
+  return j.image;
 }

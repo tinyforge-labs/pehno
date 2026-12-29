@@ -73,7 +73,7 @@ function drawOutfit(o, ctx) {
     <section class="card stage">${ctx.worn ? '<p class="badge ok">✅ You’re wearing this today</p>' : ''}${outfitCard(o)}
       ${o.reason ? `<p class="why">“${esc(o.reason)}”</p>` : ''}<p class="tip">Tap a piece to swap it.</p></section>
     ${ctx.worn ? `<div class="row"><a class="btn ghost" href="#/plans">📅 Plan an outing</a></div>` : `<div class="row"><button class="btn big wide" id="wear">Wearing this ✅</button></div>
-    <div class="row"><button class="btn ghost" id="shuffle">🔀 Another one</button>${(t || o.bottom_id) && S.profile.person_photo && keys.hf ? '<button class="btn ghost" id="try">✨ Show on me</button>' : ''}</div>`}
+    <div class="row"><button class="btn ghost" id="shuffle">🔀 Another one</button>${(t || o.bottom_id) && S.profile.person_photo ? '<button class="btn ghost" id="try">✨ Show on me</button>' : ''}</div>`}
     ${S.aiError ? `<p class="mut small center">AI note: ${esc(S.aiError)}</p>` : ''}`);
   S.aiError = null;
   app.onclick = e => { const s = e.target.closest('[data-swap]'); if (s && !ctx.worn) swapPiece(o, s.dataset.swap, ctx); };
@@ -105,10 +105,18 @@ async function wearIt(o, btn) {
 }
 async function showOnMe(top, bottom) {
   const msgs = ['Steaming the shirt… 🧺', 'Finding your best angle… 📸', 'Almost there, looking sharp… ✨', 'Free GPUs are a bit slow, hang on… ⏳'];
-  const el = sheet(`<h2>✨ Show on me</h2><div class="tryon" id="to"><span class="spin dark"></span><p id="tm">${msgs[0]}</p></div><p class="mut small">Free try-on: full outfit, a few a day, takes 1–2 minutes.</p>`);
-  let k = 0; const timer = setInterval(() => { const m = $('#tm'); if (m) m.textContent = msgs[++k % msgs.length]; }, 6000);
-  try { const url = await tryOn(top, bottom, () => { clearInterval(timer); const m = $('#tm'); if (m) m.textContent = 'Shirt done, now the jeans… 👖'; }); clearInterval(timer); const to = $('#to', el); if (to) to.innerHTML = `<img src="${esc(url)}" alt="You wearing ${label(top)}">`; }
-  catch (e) { clearInterval(timer); const to = $('#to', el); if (to) to.innerHTML = `<p class="err">${esc(/quota|limit|exceeded/i.test(e.message) ? 'Today’s free try-ons are used up. Try again tomorrow.' : errMsg(e))}</p>`; }
+  const el = sheet(`<h2>✨ Show on me</h2><div class="tryon" id="to"><span class="spin dark"></span><p id="tm">Dressing you up… 👕</p></div><div id="more"></div><p class="mut small">Free try-on. It’s AI, so it shows the look, not the exact fit.</p>`);
+  const show = (url, alt) => { const to = $('#to', el); if (to) to.innerHTML = `<img src="${esc(url)}" alt="${esc(alt)}">`; };
+  const fail = e => { const to = $('#to', el); if (to) to.innerHTML = `<p class="err">${esc(errMsg(e))}</p>`; };
+  const second = () => { const m = $('#more', el); if (!m || !keys.hf) return;
+    m.innerHTML = '<button class="btn ghost wide" id="alt">🎯 Try the other model (slower, sharper clothes)</button>';
+    $('#alt', el).onclick = async () => { m.innerHTML = ''; const to = $('#to', el); if (to) to.innerHTML = `<span class="spin dark"></span><p id="tm">${msgs[0]}</p>`;
+      let k = 0; const timer = setInterval(() => { const t = $('#tm'); if (t) t.textContent = msgs[++k % msgs.length]; }, 6000);
+      try { const url = await tryOnFashn(top, bottom, () => { clearInterval(timer); const t = $('#tm'); if (t) t.textContent = 'Shirt done, now the jeans… 👖'; }); clearInterval(timer); show(url, 'You wearing this outfit'); }
+      catch (e) { clearInterval(timer); fail(/quota|limit|exceeded/i.test(e.message) ? new Error('Today’s free try-ons on this model are used up. Try again tomorrow.') : e); } };
+  };
+  try { show(await tryOnFast(top, bottom), 'You wearing this outfit'); second(); }
+  catch (e) { fail(e); second(); }
 }
 
 // ---------- closet ----------
@@ -224,7 +232,7 @@ async function viewSettings(qs) {
   app.innerHTML = shell('', 'Settings', `${qs.get('need') ? '<p class="alert">First, add your free Gemini key so AI can read your clothes.</p>' : ''}
     <section class="card"><h2>🤖 Gemini key (free)</h2><p class="mut small">aistudio.google.com → <b>Get API key</b> → <b>Create API key</b> → copy it here. Saved only on this phone.</p>
       <input id="gk" type="password" placeholder="Paste key" value="${esc(keys.gemini)}"><button class="btn wide" id="gs">Save key</button></section>
-    <section class="card"><h2>✨ Try-on (optional, free)</h2><p class="mut small">1. huggingface.co → sign up free → Settings → <b>Access Tokens</b> → <b>Create new token</b> (type: Read) → paste below.<br>2. Add a full-length photo of you: standing straight, plain background, plain clothes.</p>
+    <section class="card"><h2>✨ Try-on (optional, free)</h2><p class="mut small">1. Add a full-length photo of you: standing straight, plain background, plain clothes. That’s all you need.<br>2. Optional, for the second try-on model: huggingface.co → Settings → <b>Access Tokens</b> → <b>Create new token</b> (type: Read) → paste below.</p>
       <input id="hk" type="password" placeholder="Hugging Face token (hf_…)" value="${esc(keys.hf)}"><button class="btn ghost wide" id="hs">Save token</button>
       <label class="drop small">${p.person_photo ? `<img src="${esc(p.person_photo)}" alt="You">` : '<div class="em">🧍</div>'}<b>${p.person_photo ? 'Change my photo' : 'Add my photo'}</b><input type="file" id="me" accept="image/*" hidden></label></section>
     <section class="card"><h2>📍 City for weather</h2><div class="two"><input id="ct" value="${esc(p.city || 'Surat')}"><button class="btn ghost" id="cs">Save</button></div></section>
