@@ -2,6 +2,6 @@
 window.PEHNO = {
   supabaseUrl: 'https://dkapzgyoswptsmnyhich.supabase.co',
   anonKey: 'sb_publishable_BogfYupgVwmptPRxFn7MFQ_JVMgPTTk',
-  geminiModels: ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'],   // tried in order
+  geminiModels: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'],   // tried in order
   tryonSpace: 'yisol/IDM-VTON'                                                              // free Hugging Face try-on demo
 };
