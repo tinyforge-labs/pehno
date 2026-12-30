@@ -284,3 +284,22 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { S.sessi
   if (rec && S.session) history.replaceState(null, '', '#/reset');
   route();
 })();
+
+// ---- install as an app ----
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+let installEvt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installBar(); });
+addEventListener('appinstalled', () => { installEvt = null; document.getElementById('inst')?.remove(); toast('Pehno is on your home screen 🎉'); });
+function installBar() {
+  if (installed() || localStorage.getItem('pehno_noinstall') || document.getElementById('inst') || !S.session) return;
+  if (!installEvt && !isIOS) return;
+  const b = document.createElement('div'); b.id = 'inst'; b.className = 'inst';
+  b.innerHTML = `<img src="/img/icon-192.png" alt=""><div><b>Get Pehno on your home screen</b><small>${installEvt ? 'Opens like a normal app.' : 'Tap <b>Share</b> ⬆️ then <b>Add to Home Screen</b>.'}</small></div>${installEvt ? '<button class="btn sm" id="instgo">Install</button>' : ''}<button class="x" id="instno" aria-label="Not now">✕</button>`;
+  document.body.appendChild(b);
+  $('#instno').onclick = () => { localStorage.setItem('pehno_noinstall', '1'); b.remove(); };
+  const go = $('#instgo'); if (go) go.onclick = async () => { installEvt.prompt(); const r = await installEvt.userChoice; if (r.outcome === 'accepted') b.remove(); installEvt = null; };
+}
+addEventListener('hashchange', () => setTimeout(installBar, 800)); setTimeout(installBar, 1500);
+addEventListener('offline', () => toast('You’re offline. Showing what was saved.')); addEventListener('online', () => toast('Back online ✅'));

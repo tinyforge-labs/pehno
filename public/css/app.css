@@ -103,3 +103,8 @@ input:focus,select:focus{outline:none;border-color:var(--blue)}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){.confetti{display:none}.sheet{animation:none}}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* install bar, sits above the tabs */
+.inst{position:fixed;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:18px;padding:10px 10px 10px 12px;box-shadow:0 10px 30px #1B1B3A40;max-width:540px;margin:0 auto}
+.inst img{width:40px;height:40px;border-radius:10px}.inst div{flex:1;display:flex;flex-direction:column;font-size:14px;line-height:1.3}.inst small{opacity:.8;font-size:12.5px}
+.inst .btn{background:var(--sun);color:var(--ink)}.inst .x{border:0;background:none;color:#fff;font-size:16px;padding:6px;cursor:pointer;opacity:.7}
